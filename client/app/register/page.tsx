@@ -2,13 +2,17 @@
 import { useState, useEffect } from 'react';
 
 import Navbar from '@/components/Navbar';
-import { api } from '@/services/api';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { UserPlus, Mail, Lock, User as UserIcon, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
+import { useForm } from 'react-hook-form';
+import AuthService from '@/services/AuthService';
 
 export default function Register() {
-    const [formData, setFormData] = useState({ username: '', email: '', password: '', role: 'job_seeker' });
+    const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm({
+        defaultValues: { username: '', email: '', password: '', role: 'job_seeker' }
+    });
+    const currentRole = watch('role');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [mounted, setMounted] = useState(false);
@@ -18,36 +22,27 @@ export default function Register() {
         setMounted(true);
     }, []);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const onSubmit = async (data: Record<string, string>) => {
         setLoading(true);
         setError(null);
         try {
-            const res = await api.post('/auth/register/', formData);
-            const data = await res.json();
+            const result = await AuthService.register(data);
 
-            if (res.ok) {
-                // Auto-login after registration
-                localStorage.setItem('access_token', data.access);
-                localStorage.setItem('refresh_token', data.refresh);
-                localStorage.setItem('user_role', data.role);
-
-                if (data.role === 'hr') {
-                    router.push('/recruiter');
-                } else {
-                    router.push('/profile');
-                }
+            if (result.role === 'hr') {
+                router.push('/recruiter');
             } else {
-                // Handle validation errors
-                const errorMsg = data.username ? `Username: ${data.username[0]}` :
-                    data.email ? `Email: ${data.email[0]}` :
-                        data.password ? `Password: ${data.password[0]}` :
-                            "Registration failed. Please try again.";
-                setError(errorMsg);
+                router.push('/profile');
             }
-        } catch (err) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } catch (err: any) {
             console.error(err);
-            setError("Failed to connect to server. Please check if backend is running.");
+            const errData = err?.response?.data || {};
+            // Handle validation errors
+            const errorMsg = errData.username ? `Username: ${errData.username[0]}` :
+                errData.email ? `Email: ${errData.email[0]}` :
+                    errData.password ? `Password: ${errData.password[0]}` :
+                        "Registration failed. Please try again.";
+            setError(errorMsg);
         } finally {
             setLoading(false);
         }
@@ -110,18 +105,18 @@ export default function Register() {
                         </motion.div>
                     )}
 
-                    <form style={{ display: 'flex', flexDirection: 'column', gap: '20px' }} onSubmit={handleSubmit}>
+                    <form style={{ display: 'flex', flexDirection: 'column', gap: '20px' }} onSubmit={handleSubmit(onSubmit)}>
                         <div style={{ display: 'flex', gap: '10px', marginBottom: '10px' }}>
                             <button
                                 type="button"
-                                onClick={() => setFormData({ ...formData, role: 'job_seeker' })}
+                                onClick={() => setValue('role', 'job_seeker')}
                                 style={{
                                     flex: 1,
                                     padding: '12px',
                                     borderRadius: '12px',
                                     border: '1px solid var(--border)',
-                                    background: formData.role === 'job_seeker' ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
-                                    color: formData.role === 'job_seeker' ? 'var(--primary)' : 'rgba(255,255,255,0.4)',
+                                    background: currentRole === 'job_seeker' ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                                    color: currentRole === 'job_seeker' ? 'var(--primary)' : 'rgba(255,255,255,0.4)',
                                     cursor: 'pointer',
                                     transition: 'all 0.3s ease'
                                 }}
@@ -130,14 +125,14 @@ export default function Register() {
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setFormData({ ...formData, role: 'hr' })}
+                                onClick={() => setValue('role', 'hr')}
                                 style={{
                                     flex: 1,
                                     padding: '12px',
                                     borderRadius: '12px',
                                     border: '1px solid var(--border)',
-                                    background: formData.role === 'hr' ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
-                                    color: formData.role === 'hr' ? 'var(--primary)' : 'rgba(255,255,255,0.4)',
+                                    background: currentRole === 'hr' ? 'rgba(99, 102, 241, 0.1)' : 'transparent',
+                                    color: currentRole === 'hr' ? 'var(--primary)' : 'rgba(255,255,255,0.4)',
                                     cursor: 'pointer',
                                     transition: 'all 0.3s ease'
                                 }}
@@ -153,8 +148,7 @@ export default function Register() {
                             <input
                                 type="text"
                                 placeholder="Username"
-                                value={formData.username}
-                                onChange={e => setFormData({ ...formData, username: e.target.value })}
+                                {...register('username', { required: true })}
                                 style={{ paddingLeft: '48px', width: '100%' }}
                                 required
                             />
@@ -167,8 +161,7 @@ export default function Register() {
                             <input
                                 type="email"
                                 placeholder="Email"
-                                value={formData.email}
-                                onChange={e => setFormData({ ...formData, email: e.target.value })}
+                                {...register('email', { required: true })}
                                 style={{ paddingLeft: '48px', width: '100%' }}
                                 required
                             />
@@ -181,8 +174,7 @@ export default function Register() {
                             <input
                                 type="password"
                                 placeholder="Password"
-                                value={formData.password}
-                                onChange={e => setFormData({ ...formData, password: e.target.value })}
+                                {...register('password', { required: true })}
                                 style={{ paddingLeft: '48px', width: '100%' }}
                                 required
                             />
